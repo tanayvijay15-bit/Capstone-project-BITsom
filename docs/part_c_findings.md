@@ -1,0 +1,10 @@
+# Part C Findings & Recommendations
+
+- **(a) Fix ranking and priority order:** Pure minutes-saved ranking from `outputs/part_c_results.txt` (`model_n` = 8734, `model_r2` = 0.6790) is:
+  1. `shorter_radius_0_5km` — **9028.5037** minutes saved (addresses broad distance drag across all clusters).
+  2. `evening_peak_capacity` — **7017.7456** minutes saved (addresses `Andheri | Evening` and `Koramangala | Evening`).
+  3. `fruits_veg_picking` — **2960.5123** minutes saved (addresses `Fruits & Vegetables`, lowest category at 62.8239%).
+  Recommended operational priority: start with a targeted pilot on `evening_peak_capacity` in `Andheri | Evening` and `Koramangala | Evening` before network-wide radius changes, because catchment redesign is slower and higher-risk than peak shift coverage.
+- **(b) Full vs. final model:** In the full model (`full_model_r2` = 0.6792), `riders_per_open_order` is strongly correlated with `evening_peak` (`corr_riders_evening_peak` = -0.9607, while `corr_items_distance` = -0.0158) and produces a counterintuitive positive coefficient (`full_model_coef_riders` = 0.2662, `full_model_coef_evening_peak` = 2.7852). Dropping `riders_per_open_order` keeps `model_r2` virtually unchanged (0.6790) with cleaner levers (`coef_items` = 0.3472, `coef_distance_km` = 2.0674, `coef_evening_peak` = 2.5454, `coef_fruits_veg` = 1.5656; all `p` = 0.0000).
+- **(c) Residuals and model limits:** `Andheri` is flagged (`clusters_flagged_residual_gt_0_5` = `Andheri`, `top_residual_cluster_mean` = 0.9345 min), showing cluster-specific queue/congestion effects are missing from the linear model.
+- **(d) A/B test & caveat:** Randomise dark-store-days or order windows in `Andheri` and `Koramangala` during evening peak into control (current staffing) vs. test (added rider capacity), measuring `on_time_pct` with `H0: on_time_test <= on_time_control`, `H1: on_time_test > on_time_control`, `alpha = 0.05`. Caveat: observational regression coefficients do not prove causal minutes saved.
