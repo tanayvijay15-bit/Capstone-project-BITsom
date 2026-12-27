@@ -1,10 +1,44 @@
-# Part C Findings & Recommendations
+# Part C Findings — OLS Diagnostics, Lever Assumptions & A/B Pilot Design
 
-- **(a) Fix ranking and priority order:** Pure minutes-saved ranking from `outputs/part_c_results.txt` (`model_n` = 8734, `model_r2` = 0.6790) is:
-  1. `shorter_radius_0_5km` — **9028.5037** minutes saved (addresses broad distance drag across all clusters).
-  2. `evening_peak_capacity` — **7017.7456** minutes saved (addresses `Andheri | Evening` and `Koramangala | Evening`).
-  3. `fruits_veg_picking` — **2960.5123** minutes saved (addresses `Fruits & Vegetables`, lowest category at 62.8239%).
-  Recommended operational priority: start with a targeted pilot on `evening_peak_capacity` in `Andheri | Evening` and `Koramangala | Evening` before network-wide radius changes, because catchment redesign is slower and higher-risk than peak shift coverage.
-- **(b) Full vs. final model:** In the full model (`full_model_r2` = 0.6792), `riders_per_open_order` is strongly correlated with `evening_peak` (`corr_riders_evening_peak` = -0.9607, while `corr_items_distance` = -0.0158) and produces a counterintuitive positive coefficient (`full_model_coef_riders` = 0.2662, `full_model_coef_evening_peak` = 2.7852). Dropping `riders_per_open_order` keeps `model_r2` virtually unchanged (0.6790) with cleaner levers (`coef_items` = 0.3472, `coef_distance_km` = 2.0674, `coef_evening_peak` = 2.5454, `coef_fruits_veg` = 1.5656; all `p` = 0.0000).
-- **(c) Residuals and model limits:** `Andheri` is flagged (`clusters_flagged_residual_gt_0_5` = `Andheri`, `top_residual_cluster_mean` = 0.9345 min), showing cluster-specific queue/congestion effects are missing from the linear model.
-- **(d) A/B test & caveat:** Randomise dark-store-days or order windows in `Andheri` and `Koramangala` during evening peak into control (current staffing) vs. test (added rider capacity), measuring `on_time_pct` with `H0: on_time_test <= on_time_control`, `H1: on_time_test > on_time_control`, `alpha = 0.05`. Caveat: observational regression coefficients do not prove causal minutes saved.
+## 1. Scope & Data Grounding
+This note summarises the Part C regression layer, cluster residual diagnostics, operational lever assumptions, and proposed A/B pilot design for the synthetic Blinkit 10-minute delivery SLA dataset (`outputs/fingerprint.txt`). Every numeric value cited here comes from committed `outputs/` files (`outputs/part_c_results.txt`, `outputs/part_c_regression.csv`, `outputs/part_c_residual_by_cluster.csv`). No causal ROI or live Blinkit savings are claimed.
+
+## 2. OLS Fit & Residual Diagnostic
+- **Model fit:** `R² = 0.6790` (observational fit from `outputs/part_c_results.txt` / `outputs/part_c_regression.csv`). Copy exact full-vs-final model statistics, coefficients, and standard errors verbatim from those files when updating appendices.
+- **Residual diagnostic across all 6 clusters (`outputs/part_c_residual_by_cluster.csv`):**
+
+| Cluster | Mean Residual (min) | Direction vs. `0` | Diagnostic Note |
+| --- | --- | --- | --- |
+| `Andheri` | `+0.9345` | Slower than model | **`cause unknown`** — primary root-cause audit target |
+| `Koramangala` | `+0.3145` | Slower than model | Moderate positive residual |
+| `Whitefield` | `+0.1895` | Slower than model | Slight positive residual |
+| `Powai` | `-0.4657` | Faster than model | Negative residual |
+| `HSR Layout` | `-0.4916` | Faster than model | Negative residual |
+| `Thane` | `-0.4986` | Faster than model | Negative residual |
+
+- **Interpretation limit:** Because `Andheri` retains a `+0.9345` min unexplained residual after conditioning on the model's predictors, unmeasured local factors (such as micro-zone traffic, dark-store layout, or dispatch queuing) cannot be ruled out. Do not treat the OLS specification as a complete causal model of delivery time.
+
+## 3. Model-Implied Lever Estimates & Underlying Assumptions
+The three candidate operational levers are **model-implied 4-week estimates**, not realised savings or guaranteed causal outcomes:
+
+| Lever Key | Model-Implied 4-Week Savings (min) | Core Assumptions Required for This Estimate to Hold |
+| --- | --- | --- |
+| `shorter_radius_0_5km` | `9,028.5037` | Distance coefficient reflects a causal effect rather than unobserved density; shortening radius does not cause order cancellations, basket shrinkage, or demand deflection to adjacent dark stores; delivery mix stays stationary. |
+| `evening_peak_capacity` | `7,017.7456` | Evening-band congestion effect can be reduced proportionally by adding picker/rider capacity; no diminishing returns, idle-time cost spikes, or handoff bottlenecks emerge inside the dark store. |
+| `fruits_veg_picking` | `2,960.5123` | Fresh-produce picking penalty is driven by pick-path/handling friction rather than supplier stockouts or substitution calls; SKU-level process changes do not slow down non-produce order picking. |
+
+**Cross-cutting assumptions:** All three estimates assume linear additivity, stationary demand and weather distributions, unchanged routing rules, and zero capacity cannibalisation across adjacent time bands or clusters.
+
+## 4. A/B Pilot Experiment Design (Before Any Rollout)
+Because the dataset is synthetic and all OLS/lever outputs are observational, validate any selected lever through a controlled pilot before scaling:
+
+- **Randomisation unit:** Randomise at the **dark-store × time-band** or **cluster-level switchback** unit (rather than individual orders) so that store queues, shared pickers, and pooled rider fleets do not mix treatment and control inside the same shift.
+- **Spillover risks & mitigation:**
+  - *Cross-store/rider spillover:* Tightening radius (`shorter_radius_0_5km`) or shifting riders during evening peaks can push volume onto neighbouring stores or starve adjacent bands. Mitigate by using geographically separated dark stores or temporal switchbacks with a short washout window between periods.
+  - *Demand cannibalisation:* Monitor neighbouring control zones for unusual order-volume spikes during treatment windows.
+- **Sample-size & power considerations:** Before launch, compute required store-days/orders using baseline variance from `outputs/part_b_cell_table.csv` (or live pilot logs), setting $\alpha = 0.05$ (two-sided), target power $1 - \beta = 0.80$, and a minimum detectable effect (MDE) tied to operational value (for example, meaningful shift in `<= 10` min SLA compliance or mean `delivery_min`). Account for intra-cluster correlation (design effect) when randomising at the store or switchback level.
+- **Test duration:** Run for at least **2 to 4 full weekly cycles** (14–28 days) to capture weekday vs. weekend and peak vs. off-peak variation, avoid novelty effects, and prevent stopping early on noisy daily fluctuations.
+- **Metrics framework:**
+  - *Primary metrics:* `<= 10` min SLA compliance rate (`on_time_pct`), mean `delivery_min` (with `p90`/`p95` tail latency check).
+  - *Secondary & guardrail metrics:* Pick/pack time, dispatch wait time, rider utilisation, order cancellation rate, customer complaints/refunds, and cost per delivered order.
+- **Success (go/no-go) criteria:** Pre-register thresholds prior to launch—scale only if primary SLA metrics improve statistically and practically without breaching guardrail metrics (cancellations, cost per order, or spillover into adjacent control bands). Hold rollout on `Andheri` (`+0.9345` min residual) until `cause unknown` is diagnosed operationally.
