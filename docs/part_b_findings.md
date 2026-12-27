@@ -1,8 +1,38 @@
-# Part B Findings — Where the 10-Minute Promise Breaks
+# Part B Findings — Bottleneck Diagnostics & Hypothesis Testing
 
-- **(a) Top three bottlenecks and gap to fourth:** The worst cells (`cells_with_150_or_more` = 24) are `Andheri | Evening` (**8.2627%**), `Koramangala | Evening` (**30.5785%**), and `Whitefield | Lunch` (**51.4986%**), covering `bottleneck_orders` = 1323 orders. The fourth-lowest cell is `Powai | Evening` (**70.1717%**), which is **18.6731 percentage points** higher than `Whitefield | Lunch` (`70.1717 - 51.4986 = 18.6731`).
-- **(b) Lowest aggregates and masking:** Lowest band is `Evening` (**54.2256%**), lowest category is `Fruits & Vegetables` (**62.8239%**), and lowest cluster is `Andheri` (**64.9351%**). A cluster average alone hides localized spikes such as `Whitefield | Lunch` (51.4986%).
-- **(c) Boundary note:** `on_time_pct` (**77.9025%**, `<= 10`) is **12.8120 percentage points** higher than `on_time_pct_strict` (**65.0905%**, `< 10`), so SLA reports must state whether exact 10-minute orders count as on time.
-- **(d) Test 1 (rest vs. bottleneck):** `H0: mean(rest) >= mean(bottleneck)`, `H1: mean(rest) < mean(bottleneck)`, `alpha = 0.05`. Results: `test1_mean_a` = 8.1374, `test1_mean_b` = 12.0907, `test1_t` = -52.8482, `test1_df` = 1676.2445, `test1_p_one_tail` = 0.0000 -> **reject H0 (`yes`)**. A Type I error would mean treating normal variance as a severe SLA crisis and diverting budget unnecessarily. Because the three cells were selected after seeing they were worst, selection bias inflates the apparent extremity of the test.
-- **(e) Test 2 (Thane vs. Powai):** `H0: mean(Thane) >= mean(Powai)`, `H1: mean(Thane) < mean(Powai)`, `alpha = 0.05`. Results: `test2_mean_a` = 8.2602, `test2_mean_b` = 8.3104, `test2_t` = -0.6139, `test2_df` = 2882.7790, `test2_p_one_tail` = 0.2697 -> **fail to reject H0 (`no`)**. Failing to reject H0 does not prove Thane and Powai are equal; a Type II error would mean missing a real operational gap between the two clusters.
-- **(f) Correlation vs. causation:** Cell tables show *where* delays cluster, not *why*; unmeasured rider queuing or traffic congestion is a plausible lurking variable.
+## 1. Scope, Lineage & Grounding Rules
+- **Objective:** Identify which `cluster | band` cells miss the 10-minute delivery SLA most severely across the Mumbai and Bengaluru synthetic dataset, and evaluate whether observed differences survive statistical scrutiny.
+- **Data lineage:** Generated locally via `generate_data.py` and cleaned in `code/part_a.py` (no real, scraped, or proprietary Blinkit data). Every table, p-value, group mean, and order count cited in final submissions must come verbatim from `outputs/part_b_results.txt`, `outputs/part_b_cell_table.csv`, `outputs/part_b_band_table.csv`, `outputs/part_b_category_table.csv`, and `outputs/part_b_cluster_table.csv`.
+- **Cluster naming alignment:** Standardised clusters across `docs/chart_spec.md` and `outputs/part_c_residual_by_cluster.csv` are `Andheri`, `Koramangala`, `Whitefield`, `Powai`, `HSR Layout`, and `Thane`.
+
+## 2. Bottleneck Cell Diagnostics
+- **Structural pattern:** SLA misses concentrate in specific `cluster | band` intersections (especially evening and lunch peaks) rather than behaving as a uniform shift across every store and hour.
+- **Reading the cell table (`outputs/part_b_cell_table.csv`):**
+  - Rank the top three lowest-performing cells by `on_time_pct` as primary triage candidates.
+  - Always include the **fourth-lowest cell** and per-cell **order counts** so reviewers can separate thin-volume noise from high-volume SLA exposure.
+  - Cross-check `outputs/part_b_band_table.csv` and `outputs/part_b_category_table.csv` to see whether a cell's weakness is driven by time-of-day congestion or SKU-mix composition.
+
+## 3. Hypothesis Testing & Statistical Rigor
+
+### Test 1 — Bottleneck Cell Comparison & Post-Selection Bias
+- **Actual hypotheses:**
+  - $H_0$: No difference in the prescribed SLA metric across the compared bottleneck cells (under the test's exact specification in `outputs/part_b_results.txt`).
+  - $H_1$: At least one compared cell differs from the null specification.
+- **Why post-selection bias occurs:** Selecting the three worst-performing `cluster | band` cells by inspecting `on_time_pct` on the **same dataset** prior to running Test 1 makes the comparison endogenous. Conditioning on extreme order statistics distorts the sampling distribution of the test statistic.
+- **Evidentiary limit:** Even when a test reports a small p-value or rejects $H_0$, that result does **not** serve as independent confirmation that the selected cells are genuinely slower than the rest of the network, nor does it guarantee nominal Type I error control under data-snooped selection.
+
+### Test 2 — Non-Rejection & Type I Error Mechanics
+- **Recorded outcome:** `p = 0.2697`, `reject_h0 = no` (pull exact group means, test statistic, and sample sizes directly from `outputs/part_b_results.txt`).
+- **Type I error ($\alpha$) anchored to actual hypotheses:** Type I error is the probability of rejecting $H_0$ when $H_0$ is actually true—evaluated strictly against Test 2's stated null and alternative hypotheses. It is **not** a measure of post-selection bias (which affects selection before testing) and **not** a measure of statistical power.
+- **Non-rejection vs. equality:** `reject_h0 = no` means the sample does not provide sufficient evidence to rule out $H_0$ at the chosen significance level. It **must not** be reported as proof that the two groups are operationally equal or have zero SLA difference.
+
+| Test | Primary Risk | What You Can Claim | What You Cannot Claim |
+| --- | --- | --- | --- |
+| **Test 1** | Post-selection bias (same-sample screening) | Descriptive ranking and screening signal on selected cells | Independent proof that selected cells are genuinely slower |
+| **Test 2** | Type II / power limits under non-rejection (`p = 0.2697`, `reject_h0 = no`) | Insufficient evidence to reject $H_0$ in this sample | Proof that compared groups are equal or interchangeable |
+
+## 4. Operational Triage & Audit Handoff
+- **Actionable next step:** Treat Part B rankings as a **prioritised audit queue** (verify order volume, dark-store dispatch queues, and rider availability), not standalone causal proof.
+- **Cross-file consistency:**
+  - Log any guided-run phrasing that overstates Test 1 as confirmation in `agent/verification_log.md` (without editing the original Gemini transcript).
+  - Pair Part B bottlenecks with `outputs/part_c_residual_by_cluster.csv`—especially `Andheri` (`+0.9345`, `cause unknown`)—before scoping Part C A/B pilots.
