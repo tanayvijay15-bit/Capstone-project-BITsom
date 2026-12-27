@@ -42,3 +42,8 @@ Because the dataset is synthetic and all OLS/lever outputs are observational, va
   - *Primary metrics:* `<= 10` min SLA compliance rate (`on_time_pct`), mean `delivery_min` (with `p90`/`p95` tail latency check).
   - *Secondary & guardrail metrics:* Pick/pack time, dispatch wait time, rider utilisation, order cancellation rate, customer complaints/refunds, and cost per delivered order.
 - **Success (go/no-go) criteria:** Pre-register thresholds prior to launch—scale only if primary SLA metrics improve statistically and practically without breaching guardrail metrics (cancellations, cost per order, or spillover into adjacent control bands). Hold rollout on `Andheri` (`+0.9345` min residual) until `cause unknown` is diagnosed operationally.
+## Grounded Audit & Escalation Notes (Synthetic Data)
+- **Model scope:** Final OLS (
+ = 8,734, R2 = 0.6790) is correlational on synthetic data; treat 4-week savings (shorter_radius_0_5km = 9,028.5037, vening_peak_capacity = 7,017.7456, ruits_veg_picking = 2,960.5123 min) as model-implied projections, not causal ROI.
+- **Cluster residuals (outputs/part_c_residual_by_cluster.csv):** Andheri (+0.9345, cause unknown), Koramangala (+0.3145), Whitefield (+0.1895), Powai (-0.4657), HSR Layout (-0.4916), Thane (-0.4986).
+- **Escalation hold:** Do not approve fleet or budget escalation for Andheri until the +0.9345-minute residual root cause is verified.

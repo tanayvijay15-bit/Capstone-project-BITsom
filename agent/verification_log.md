@@ -21,3 +21,7 @@
 
 ## Comparison
 Comparing the baseline and guided runs highlights why strict grounding is non-negotiable for operations analytics. Without the spec and grounding pack, the baseline chat relied on generic metro quick-commerce intuition, pulled in unsupported localities, and could not rank fixes quantitatively or test whether delays were statistically real. With the grounding pack, Run 1 stayed accurate across all twelve checked claims, separated correlational OLS estimates from causal proof, and flagged `Andheri`'s unexplained `+0.9345`-minute residual honestly as `cause unknown`. Even so, human review remained essential to catch secondary omissions like Test 1 selection bias, the `Powai | Evening` 4th-place gap, and the missing cluster names for Test 2.
+
+## Guided-Run Test 1 Overclaim Defect (`agent/run_1.md`)
+- **Defect:** Separate from general selection-bias notes, the guided run overstates Test 1 (`t = -52.8482`, `p_one_tail = 0.0000`, `reject_h0 = yes`) as proof of structural inferiority after selecting the worst cells on the same dataset.
+- **Required framing:** Treat Test 1 as descriptive screening only, keep Test 2 (`p_one_tail = 0.2697`, `reject_h0 = no`) as non-rejection, and leave `agent/baseline_run.md` and `agent/run_1.md` untouched.

@@ -1,45 +1,23 @@
-# Grounding Pack — Blinkit Delivery SLA Diagnostic
+# Grounding Pack: Blinkit Delivery SLA Diagnostic
 
-This pack supplies the verified reference facts an agent must use before answering questions about the synthetic Blinkit capstone repository. Only values confirmed in committed `outputs/` files or explicitly documented in this repository may be cited; do not invent missing figures or edit original AI transcripts.
+## Fingerprint and Cleaning
+- `outputs/fingerprint.txt`: `orders_raw.csv rows = 9060` | `sum of items = 37016` | `sum of store_id = 59229` (`8,734` clean rows).
+- SLA boundary (`outputs/part_a_results.txt`): `<= 10` min `77.9025%` vs `< 10` min `65.0905%` (`12.8120` pp gap).
 
-## 1. Dataset Fingerprint & Cleaning Lineage
-- **Fingerprint (`outputs/fingerprint.txt`):** `orders_raw.csv rows = 9060` · `sum of items = 37016` · `sum of store_id = 59229`
-- **Cleaning summary:** `9,060` raw synthetic rows → `8,734` clean rows after removing `60` exact duplicates (keep first) and `266` blank `delivery_min` rows.
-- **Outlier replacements (computed on de-duplicated valid rows prior to replacement):** `23` `delivery_min` values `> 90` replaced with `median_valid_delivery` (`9.0000`); `42` `distance_km` values `> 10` replaced with `median_valid_distance` (`1.8000`).
-- **Standardisation:** `17` cluster spellings → `6` clusters (`Andheri`, `Koramangala`, `Whitefield`, `Powai`, `HSR Layout`, `Thane`); `10` category spellings → `5` categories.
+## Bottleneck Cells (`outputs/part_b_cell_table.csv` and `outputs/part_b_results.txt`)
+- `Andheri | Evening`: `472` orders, `8.2627%` on-time, mean `13.6377` min
+- `Koramangala | Evening`: `484` orders, `30.5785%` on-time, mean `11.8079` min
+- `Whitefield | Lunch`: `367` orders, `51.4986%` on-time, mean `10.4741` min
+- `Powai | Evening` (4th lowest): `466` orders, `70.1717%` on-time, mean `9.4871` min
 
-## 2. SLA Boundary Definitions (`outputs/part_a_results.txt`)
-- **Standard / inclusive SLA:** `delivery_min <= 10` (`77.9025%` compliance).
-- **Strict / exclusive SLA:** `delivery_min < 10` (`65.0905%` compliance).
-- **Boundary gap:** `12.8120` percentage points (`77.9025% - 65.0905%`).
+## Hypothesis Tests (`outputs/part_b_results.txt`)
+- Test 1 (post-selection bias): `mean_a = 8.1374`, `mean_b = 12.0907`, `t = -52.8482`, `df = 1676.2445`, `p_one_tail = 0.0000`, `reject_h0 = yes`.
+- Test 2 (non-rejection, not equality): `mean_a = 8.2602`, `mean_b = 8.3104`, `t = -0.6139`, `df = 2882.7790`, `p_one_tail = 0.2697`, `reject_h0 = no`.
 
-## 3. Bottleneck Cells & Order Volumes (`outputs/part_b_cell_table.csv`)
-| Rank | Cell (`cluster | band`) | On-Time Rate (`<= 10` min) | Order Volume | Source Check |
-| --- | --- | --- | --- | --- |
-| 1 | `Andheri \| Evening` | `8.2627%` | Copy exact count from local CSV | Primary bottleneck |
-| 2 | `Koramangala \| Evening` | `30.5785%` | Copy exact count from local CSV | Primary bottleneck |
-| 3 | `Whitefield \| Lunch` | `51.4986%` | Copy exact count from local CSV | Primary bottleneck |
-| 4 (fourth-lowest) | `Powai \| Evening` | `70.1717%` | Copy exact count from local CSV | Reference / fourth-lowest cell |
+## OLS Model and Levers (`outputs/part_c_results.txt` and `outputs/part_c_regression.csv`)
+- Full model: `R2 = 0.6792` (`evening_peak = 2.7852`, `riders = 0.2662`).
+- Final model (`n = 8734`): `R2 = 0.6790` (`intercept = 2.4396`, `items = 0.3472`, `distance_km = 2.0674`, `evening_peak = 2.5454`, `fruits_veg = 1.5656`; all `p = 0.0000`).
+- 4-week model-implied savings: `shorter_radius_0_5km` (`9,028.5037` min), `evening_peak_capacity` (`7,017.7456` min), `fruits_veg_picking` (`2,960.5123` min).
 
-## 4. Hypothesis Tests & Framing (`outputs/part_b_results.txt`)
-- **Test 1 (bottleneck comparison):** Subject to post-selection bias because the three worst-performing cells were identified on the same dataset prior to testing; not independent confirmation of genuine inferiority.
-- **Test 2 (non-rejection):** `p = 0.2697`, `reject_h0 = no` (insufficient evidence of a difference, not proof of equality).
-- **Test 2 group means:** Copy exact Group A mean, Group B mean, difference, and sample sizes verbatim from `outputs/part_b_results.txt` (do not infer or interpolate).
-
-## 5. OLS Model Comparison & Levers (`outputs/part_c_results.txt`, `outputs/part_c_regression.csv`)
-- **Reported fit:** `R² = 0.6790` (observational model fit; not causal proof).
-- **Full vs. final model comparison:** Copy exact full-model vs. final-model `R²`, adjusted `R²`, AIC/BIC (if present), predictor counts, and coefficient rows verbatim from `outputs/part_c_results.txt` and `outputs/part_c_regression.csv`.
-- **Model-implied 4-week lever estimates (observational):**
-  - `shorter_radius_0_5km`: `9,028.5037` min
-  - `evening_peak_capacity`: `7,017.7456` min
-  - `fruits_veg_picking`: `2,960.5123` min
-
-## 6. Cluster Residuals (`outputs/part_c_residual_by_cluster.csv`)
-| Cluster | Residual (min) | Audit Flag |
-| --- | --- | --- |
-| `Andheri` | `+0.9345` | `cause unknown` (investigate before scaling) |
-| `Koramangala` | `+0.3145` | Positive residual |
-| `Whitefield` | `+0.1895` | Positive residual |
-| `Powai` | `-0.4657` | Negative residual |
-| `HSR Layout` | `-0.4916` | Negative residual |
-| `Thane` | `-0.4986` | Negative residual |
+## Cluster Residuals (`outputs/part_c_residual_by_cluster.csv`)
+- `Andheri`: `+0.9345` (`cause unknown`) | `Koramangala`: `+0.3145` | `Whitefield`: `+0.1895` | `Powai`: `-0.4657` | `HSR Layout`: `-0.4916` | `Thane`: `-0.4986`
